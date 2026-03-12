@@ -1,4 +1,4 @@
-# Skills Marketplace
+# APTX Marketplace
 
 Claude Code 插件市场。
 
@@ -11,8 +11,7 @@ Claude Code 插件市场。
 ## 安装
 
 ```bash
-/plugin marketplace add <github-username>/skills
-/plugin install remote-console@skills-marketplace
+/plugin marketplace add HaibaraAiAPTX/skills
 ```
 
 ## 目录结构
