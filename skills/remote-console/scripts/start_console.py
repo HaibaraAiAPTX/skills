@@ -163,11 +163,21 @@ def start_ttyd(ttyd_config: dict, project_path: str, command: str) -> bool:
     """Start ttyd in background using config."""
     port = ttyd_config['port']
     ttyd_path = ttyd_config['path']
-    options = ttyd_config['options']
+    options = ttyd_config.get('options', '')
+    credential = ttyd_config.get('credential')
 
     shell, shell_args = get_shell_command()
 
     ttyd_args = [ttyd_path, '-p', str(port)]
+
+    # Add credential if configured (format: user:password)
+    # If only password provided, use empty username
+    if credential:
+        if ':' not in credential:
+            # Only password, use empty username
+            ttyd_args.extend(['-c', f':{credential}'])
+        else:
+            ttyd_args.extend(['-c', credential])
 
     # Add options (split by space, preserve quoted strings)
     if options:

@@ -12,7 +12,8 @@
   "ttyd": {
     "port": 7681,
     "path": "ttyd",
-    "options": "-W -t fontSize=16"
+    "options": "-W -t fontSize=16",
+    "credential": "your-password-here"
   },
   "defaults": {
     "command": "claude",

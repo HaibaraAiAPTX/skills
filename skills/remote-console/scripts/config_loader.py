@@ -67,6 +67,7 @@ def get_ttyd_config(config: dict) -> dict:
         'port': ttyd.get('port', 7681),
         'path': ttyd.get('path', 'ttyd'),
         'options': ttyd.get('options', ''),
+        'credential': ttyd.get('credential'),
     }
 
 

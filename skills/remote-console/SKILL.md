@@ -94,9 +94,13 @@ cp ./templates/config.local.json ./config.json
 
 **本地模式** - 详见 [templates/config.local.json](templates/config.local.json)
 - `mode`: `"local"`
-- `ttyd`: 端口、路径、选项
+- `ttyd`: 端口、路径、选项、认证密码
 - `commands`: 预定义命令映射
 - `projects`: 项目配置
+
+**密码认证**：在 `ttyd.credential` 中设置密码，浏览器访问时会弹出认证框。
+- 只填密码：`"credential": "mypassword"` （用户名为空）
+- 用户名+密码：`"credential": "user:mypassword"`
 
 **远程模式** - 详见 [templates/config.remote.json](templates/config.remote.json)
 - 额外需要 `servers` 配置 SSH 服务器信息
