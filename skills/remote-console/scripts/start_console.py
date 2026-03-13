@@ -10,12 +10,18 @@ Usage:
 """
 
 import argparse
+import io
 import platform
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Optional
+
+# Fix Windows console encoding for emoji/unicode
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
 
 # Add scripts dir to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
@@ -34,6 +40,7 @@ from config_loader import (
     get_ttyd_config,
     get_project,
     list_projects,
+    is_local_mode,
 )
 
 
@@ -156,11 +163,21 @@ def start_ttyd(ttyd_config: dict, project_path: str, command: str) -> bool:
     """Start ttyd in background using config."""
     port = ttyd_config['port']
     ttyd_path = ttyd_config['path']
-    options = ttyd_config['options']
+    options = ttyd_config.get('options', '')
+    credential = ttyd_config.get('credential')
 
     shell, shell_args = get_shell_command()
 
     ttyd_args = [ttyd_path, '-p', str(port)]
+
+    # Add credential if configured (format: user:password)
+    # If only password provided, use empty username
+    if credential:
+        if ':' not in credential:
+            # Only password, use empty username
+            ttyd_args.extend(['-c', f':{credential}'])
+        else:
+            ttyd_args.extend(['-c', credential])
 
     # Add options (split by space, preserve quoted strings)
     if options:
@@ -276,13 +293,18 @@ def start_console(
             print("Use --force to proceed anyway")
             return False
 
-    # Get server config
-    server = get_server_config(config)
+    # Check if local mode
+    local_mode = is_local_mode(config)
 
-    # Start SSH tunnel
-    if not start_ssh_tunnel(server, ttyd_port):
-        print("Error: SSH tunnel failed to establish")
-        return False
+    # Start SSH tunnel (skip in local mode)
+    if not local_mode:
+        # Get server config
+        server = get_server_config(config)
+
+        # Start SSH tunnel
+        if not start_ssh_tunnel(server, ttyd_port):
+            print("Error: SSH tunnel failed to establish")
+            return False
 
     # Start ttyd
     if not start_ttyd(ttyd_config, final_path, actual_command):
@@ -294,7 +316,11 @@ def start_console(
     print("=" * 50)
     print("✅ Remote console started successfully!")
     print()
-    print(f"🔗 Access URL: http://{server['host']}:{ttyd_port}")
+    if local_mode:
+        print(f"🔗 Access URL: http://localhost:{ttyd_port}")
+    else:
+        server = get_server_config(config)
+        print(f"🔗 Access URL: http://{server['host']}:{ttyd_port}")
     print(f"📁 Project: {project_name or final_path}")
     print(f"📂 Working directory: {final_path}")
     print(f"🚀 Command: {actual_command}")

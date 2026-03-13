@@ -67,6 +67,7 @@ def get_ttyd_config(config: dict) -> dict:
         'port': ttyd.get('port', 7681),
         'path': ttyd.get('path', 'ttyd'),
         'options': ttyd.get('options', ''),
+        'credential': ttyd.get('credential'),
     }
 
 
@@ -95,6 +96,11 @@ def list_projects(config: dict) -> dict:
 def get_default_command(config: dict) -> str:
     """Get default command name."""
     return config.get('defaults', {}).get('command', 'claude')
+
+
+def is_local_mode(config: dict) -> bool:
+    """Check if running in local mode (no SSH tunnel)."""
+    return config.get('mode', 'remote') == 'local'
 
 
 if __name__ == "__main__":

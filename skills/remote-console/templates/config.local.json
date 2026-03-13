@@ -1,21 +1,13 @@
 {
-  "servers": {
-    "default": {
-      "name": "my-server",
-      "host": "your-server.com",
-      "port": 2222,
-      "user": "your-username",
-      "ssh_alias": "ssh-config-alias"
-    }
-  },
+  "mode": "local",
   "ttyd": {
     "port": 7681,
     "path": "ttyd",
-    "options": "-W -t fontSize=16"
+    "options": "-W -t fontSize=16",
+    "credential": "your-password-here"
   },
   "defaults": {
-    "command": "claude",
-    "server": "default"
+    "command": "claude"
   },
   "commands": {
     "claude": "claude",
@@ -23,7 +15,7 @@
     "codex": "codex"
   },
   "projects": {
-    "项目名": {
+    "示例项目": {
       "path": "/path/to/project",
       "command": "claude-bypass"
     }
