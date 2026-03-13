@@ -40,6 +40,7 @@ from config_loader import (
     get_ttyd_config,
     get_project,
     list_projects,
+    is_local_mode,
 )
 
 
@@ -282,13 +283,18 @@ def start_console(
             print("Use --force to proceed anyway")
             return False
 
-    # Get server config
-    server = get_server_config(config)
+    # Check if local mode
+    local_mode = is_local_mode(config)
 
-    # Start SSH tunnel
-    if not start_ssh_tunnel(server, ttyd_port):
-        print("Error: SSH tunnel failed to establish")
-        return False
+    # Start SSH tunnel (skip in local mode)
+    if not local_mode:
+        # Get server config
+        server = get_server_config(config)
+
+        # Start SSH tunnel
+        if not start_ssh_tunnel(server, ttyd_port):
+            print("Error: SSH tunnel failed to establish")
+            return False
 
     # Start ttyd
     if not start_ttyd(ttyd_config, final_path, actual_command):
@@ -300,7 +306,11 @@ def start_console(
     print("=" * 50)
     print("✅ Remote console started successfully!")
     print()
-    print(f"🔗 Access URL: http://{server['host']}:{ttyd_port}")
+    if local_mode:
+        print(f"🔗 Access URL: http://localhost:{ttyd_port}")
+    else:
+        server = get_server_config(config)
+        print(f"🔗 Access URL: http://{server['host']}:{ttyd_port}")
     print(f"📁 Project: {project_name or final_path}")
     print(f"📂 Working directory: {final_path}")
     print(f"🚀 Command: {actual_command}")

@@ -28,7 +28,7 @@ except ImportError:
     print("Error: psutil not installed. Run: pip install psutil")
     sys.exit(1)
 
-from config_loader import DEFAULT_CONFIG_PATH, load_config, get_ttyd_config
+from config_loader import DEFAULT_CONFIG_PATH, load_config, get_ttyd_config, is_local_mode
 
 
 def stop_console(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
@@ -38,7 +38,8 @@ def stop_console(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
         "ttyd_pids": [],
         "ssh_tunnel_stopped": False,
         "ssh_pids": [],
-        "port": None
+        "port": None,
+        "local_mode": False
     }
 
     # Load config to get port
@@ -50,8 +51,10 @@ def stop_console(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
     ttyd_config = get_ttyd_config(config)
     port = ttyd_config['port']
     result["port"] = port
+    result["local_mode"] = is_local_mode(config)
 
-    print(f"Stopping remote console (port {port})...")
+    mode_str = "local" if result["local_mode"] else "remote"
+    print(f"Stopping {mode_str} console (port {port})...")
 
     # Kill ttyd processes
     for proc in psutil.process_iter(['pid', 'name']):
@@ -68,24 +71,25 @@ def stop_console(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
     if not result["ttyd_pids"]:
         print("  No ttyd process found")
 
-    # Kill SSH tunnel on the port
-    for conn in psutil.net_connections():
-        if conn.laddr and conn.laddr.port == port:
-            try:
-                proc = psutil.Process(conn.pid)
-                if 'ssh' in proc.name().lower():
-                    pid = conn.pid
-                    proc.kill()
-                    result["ssh_pids"].append(pid)
-                    result["ssh_tunnel_stopped"] = True
-                    print(f"  Killed SSH tunnel (PID: {pid})")
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                continue
+    # Kill SSH tunnel on the port (skip in local mode)
+    if not result["local_mode"]:
+        for conn in psutil.net_connections():
+            if conn.laddr and conn.laddr.port == port:
+                try:
+                    proc = psutil.Process(conn.pid)
+                    if 'ssh' in proc.name().lower():
+                        pid = conn.pid
+                        proc.kill()
+                        result["ssh_pids"].append(pid)
+                        result["ssh_tunnel_stopped"] = True
+                        print(f"  Killed SSH tunnel (PID: {pid})")
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    continue
 
-    if result["ssh_pids"]:
-        print(f"  Closed SSH tunnel on port {port}")
-    else:
-        print(f"  No SSH tunnel found on port {port}")
+        if result["ssh_pids"]:
+            print(f"  Closed SSH tunnel on port {port}")
+        else:
+            print(f"  No SSH tunnel found on port {port}")
 
     return result
 

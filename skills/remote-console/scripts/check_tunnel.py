@@ -28,7 +28,7 @@ except ImportError:
     print("Error: psutil not installed. Run: pip install psutil")
     sys.exit(1)
 
-from config_loader import DEFAULT_CONFIG_PATH, load_config, get_ttyd_config
+from config_loader import DEFAULT_CONFIG_PATH, load_config, get_ttyd_config, is_local_mode
 
 
 def check_tunnel(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
@@ -39,7 +39,8 @@ def check_tunnel(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
         "ssh_tunnel_active": False,
         "ssh_pid": None,
         "port": None,
-        "status": "unknown"
+        "status": "unknown",
+        "local_mode": False
     }
 
     # Load config to get port
@@ -51,6 +52,7 @@ def check_tunnel(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
     ttyd_config = get_ttyd_config(config)
     port = ttyd_config['port']
     result["port"] = port
+    result["local_mode"] = is_local_mode(config)
 
     # Check ttyd process (should be listening on local port)
     for proc in psutil.process_iter(['pid', 'name']):
@@ -62,34 +64,43 @@ def check_tunnel(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
 
-    # Check SSH tunnel process
-    # SSH tunnel doesn't listen locally - it forwards through the SSH connection
-    # So we check if there's an SSH process with the correct tunnel parameters
-    for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
-        try:
-            name = proc.info.get('name', '')
-            if name and 'ssh' in name.lower():
-                cmdline = proc.info.get('cmdline', [])
-                if cmdline:
-                    cmdline_str = ' '.join(cmdline)
-                    # Check if this SSH process is for our tunnel
-                    if f'-R {port}:127.0.0.1:{port}' in cmdline_str or \
-                       f'-R{port}:127.0.0.1:{port}' in cmdline_str or \
-                       f'-R {port}:localhost:{port}' in cmdline_str or \
-                       f'-R{port}:localhost:{port}' in cmdline_str:
-                        result["ssh_tunnel_active"] = True
-                        result["ssh_pid"] = proc.info['pid']
-                        break
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
+    # Check SSH tunnel process (skip in local mode)
+    if not result["local_mode"]:
+        # SSH tunnel doesn't listen locally - it forwards through the SSH connection
+        # So we check if there's an SSH process with the correct tunnel parameters
+        for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
+            try:
+                name = proc.info.get('name', '')
+                if name and 'ssh' in name.lower():
+                    cmdline = proc.info.get('cmdline', [])
+                    if cmdline:
+                        cmdline_str = ' '.join(cmdline)
+                        # Check if this SSH process is for our tunnel
+                        if f'-R {port}:127.0.0.1:{port}' in cmdline_str or \
+                           f'-R{port}:127.0.0.1:{port}' in cmdline_str or \
+                           f'-R {port}:localhost:{port}' in cmdline_str or \
+                           f'-R{port}:localhost:{port}' in cmdline_str:
+                            result["ssh_tunnel_active"] = True
+                            result["ssh_pid"] = proc.info['pid']
+                            break
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
 
     # Determine status
-    if result["ttyd_running"] and result["ssh_tunnel_active"]:
-        result["status"] = "running"
-    elif result["ttyd_running"] or result["ssh_tunnel_active"]:
-        result["status"] = "partial"
+    if result["local_mode"]:
+        # In local mode, only ttyd matters
+        if result["ttyd_running"]:
+            result["status"] = "running"
+        else:
+            result["status"] = "stopped"
     else:
-        result["status"] = "stopped"
+        # In remote mode, both ttyd and SSH tunnel are required
+        if result["ttyd_running"] and result["ssh_tunnel_active"]:
+            result["status"] = "running"
+        elif result["ttyd_running"] or result["ssh_tunnel_active"]:
+            result["status"] = "partial"
+        else:
+            result["status"] = "stopped"
 
     return result
 
@@ -97,11 +108,17 @@ def check_tunnel(config_path: Path = DEFAULT_CONFIG_PATH) -> dict:
 def print_status(result: dict):
     """Print human-readable status."""
     port = result["port"]
+    local_mode = result.get("local_mode", False)
+
+    mode_str = "LOCAL" if local_mode else "REMOTE"
+    print(f"Mode: {mode_str}")
+    print()
 
     if result["status"] == "running":
         print("✅ Status: RUNNING")
         print(f"   ttyd PID: {result['ttyd_pid']}")
-        print(f"   SSH tunnel PID: {result['ssh_pid']} (port {port})")
+        if not local_mode:
+            print(f"   SSH tunnel PID: {result['ssh_pid']} (port {port})")
     elif result["status"] == "partial":
         print("⚠️  Status: PARTIAL")
         if result["ttyd_running"]:

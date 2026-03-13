@@ -97,6 +97,11 @@ def get_default_command(config: dict) -> str:
     return config.get('defaults', {}).get('command', 'claude')
 
 
+def is_local_mode(config: dict) -> bool:
+    """Check if running in local mode (no SSH tunnel)."""
+    return config.get('mode', 'remote') == 'local'
+
+
 if __name__ == "__main__":
     # Test config loading
     config = load_config()

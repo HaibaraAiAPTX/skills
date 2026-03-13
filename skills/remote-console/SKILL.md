@@ -5,6 +5,7 @@ description: |
 
   **必须触发此技能的场景**：
   - 用户提到"远程控制台"、"远程终端"、"远程开发"、"ttyd"、"SSH 隧道"
+  - 用户提到"本地控制台"、"本地终端"、"本地模式"
   - 用户想用手机/平板访问电脑上的开发环境
   - 用户提到"移动端编程"、"手机写代码"、"远程编码"
   - 用户要添加/删除/查看项目路径
@@ -17,7 +18,14 @@ description: |
 
 # 远程控制台 Skill
 
-通过 ttyd + SSH 隧道，在手机浏览器中访问主机上的 Claude Code。
+通过 ttyd（本地模式）或 ttyd + SSH 隧道（远程模式），在浏览器中访问主机上的 Claude Code。
+
+## 运行模式
+
+| 模式 | 说明 | 访问地址 |
+|------|------|----------|
+| `local` | 本地模式，直接在本机运行 ttyd | `http://localhost:7681` |
+| `remote` | 远程模式，通过 SSH 隧道转发 | `http://your-server.com:7681` |
 
 ## ⚠️ 重要：优先使用 Python 脚本
 
@@ -41,12 +49,14 @@ pip install psutil
 python ./scripts/start_console.py <项目名>
 python ./scripts/start_console.py <项目名> -c <命令名>
 python ./scripts/start_console.py --path /path/to/project
+python ./scripts/start_console.py <项目名> --config /path/to/custom_config.json
 ```
 
 ### 停止远程控制台
 
 ```bash
 python ./scripts/stop_console.py
+python ./scripts/stop_console.py --config /path/to/custom_config.json
 ```
 
 ### 检查状态
@@ -54,12 +64,14 @@ python ./scripts/stop_console.py
 ```bash
 python ./scripts/check_tunnel.py
 python ./scripts/check_tunnel.py --json
+python ./scripts/check_tunnel.py --config /path/to/custom_config.json
 ```
 
 ### 验证配置
 
 ```bash
 python ./scripts/validate_config.py
+python ./scripts/validate_config.py --config /path/to/custom_config.json
 ```
 
 ---
@@ -72,7 +84,11 @@ python ./scripts/validate_config.py
 
 **执行**:
 ```bash
+# 使用默认配置
 python ./scripts/start_console.py {项目名}
+
+# 使用自定义配置文件
+python ./scripts/start_console.py {项目名} --config {配置文件路径}
 ```
 
 **返回格式**:
@@ -91,7 +107,11 @@ python ./scripts/start_console.py {项目名}
 
 **执行**:
 ```bash
+# 使用默认配置
 python ./scripts/stop_console.py
+
+# 使用自定义配置文件
+python ./scripts/stop_console.py --config {配置文件路径}
 ```
 
 ### 3. 检查状态
@@ -100,7 +120,11 @@ python ./scripts/stop_console.py
 
 **执行**:
 ```bash
+# 使用默认配置
 python ./scripts/check_tunnel.py
+
+# 使用自定义配置文件
+python ./scripts/check_tunnel.py --config {配置文件路径}
 ```
 
 ### 4. 验证配置
@@ -109,24 +133,100 @@ python ./scripts/check_tunnel.py
 
 **执行**:
 ```bash
+# 使用默认配置
 python ./scripts/validate_config.py
+
+# 使用自定义配置文件
+python ./scripts/validate_config.py --config {配置文件路径}
 ```
 
 ### 5. 项目管理
 
 **查看所有项目**:
 ```bash
+# 使用默认配置
 python ./scripts/start_console.py
+
+# 使用自定义配置文件
+python ./scripts/start_console.py --config {配置文件路径}
 ```
 
 ---
 
 ## 配置文件
 
-配置文件：`./config.json`（与 SKILL.md 同目录）
+### 配置模板
+
+模板目录：`./templates/`（与 SKILL.md 同目录）
+
+| 模板文件 | 说明 |
+|----------|------|
+| `config.local.json` | 本地模式模板 |
+| `config.remote.json` | 远程模式模板 |
+
+**使用模板**：
+```bash
+# 复制本地模式模板
+cp ./templates/config.local.json ./config.json
+
+# 复制远程模式模板
+cp ./templates/config.remote.json ./config.json
+```
+
+### 默认配置文件
+
+默认配置文件：`./config.json`（与 SKILL.md 同目录）
+
+### 自定义配置文件
+
+所有脚本都支持通过 `--config` 参数指定自定义配置文件路径：
+
+```bash
+# 使用自定义配置文件启动
+python ./scripts/start_console.py my-project --config /path/to/my_config.json
+
+# 使用自定义配置文件停止
+python ./scripts/stop_console.py --config /path/to/my_config.json
+
+# 使用自定义配置文件检查状态
+python ./scripts/check_tunnel.py --config /path/to/my_config.json
+
+# 验证自定义配置文件
+python ./scripts/validate_config.py --config /path/to/my_config.json
+```
+
+### 本地模式配置
 
 ```json
 {
+  "mode": "local",
+  "ttyd": {
+    "port": 7681,
+    "path": "ttyd",
+    "options": "-W -t fontSize=16"
+  },
+  "defaults": {
+    "command": "claude"
+  },
+  "commands": {
+    "claude": "claude",
+    "claude-bypass": "claude --dangerously-skip-permissions",
+    "codex": "codex"
+  },
+  "projects": {
+    "项目名": {
+      "path": "/path/to/project",
+      "command": "claude-bypass"
+    }
+  }
+}
+```
+
+### 远程模式配置
+
+```json
+{
+  "mode": "remote",
   "servers": {
     "default": {
       "name": "my-server",
@@ -202,6 +302,12 @@ python ./scripts/start_console.py
 
 ## 架构
 
+### 本地模式
+```
+浏览器 → http://localhost:{port} → 主机 ttyd → Shell + Claude Code
+```
+
+### 远程模式
 ```
 手机浏览器 → 服务器:{port} → SSH 隧道 → 主机 ttyd → Shell + Claude Code
 ```
@@ -210,9 +316,18 @@ python ./scripts/start_console.py
 
 ## 首次使用检查清单
 
+### 通用
 1. **安装依赖**: `pip install psutil`
-2. **配置文件**: 修改 `config.json` 中的服务器信息
+2. **ttyd 安装**: Windows `scoop install ttyd`，Linux `sudo apt install ttyd`
+
+### 本地模式
+1. **配置文件**: 复制 `templates/config.local.json` 为 `config.json`
+2. **修改项目**: 在 `projects` 中添加你的项目路径
+3. **验证**: 运行 `python ./scripts/validate_config.py`
+
+### 远程模式（额外步骤）
+1. **配置文件**: 复制 `templates/config.remote.json` 为 `config.json`
+2. **修改服务器**: 在 `servers` 中配置你的服务器信息
 3. **SSH 密钥**: 确保免密登录 `ssh {ssh_alias} echo test`
-4. **ttyd 安装**: Windows `scoop install ttyd`，Linux `sudo apt install ttyd`
-5. **服务器配置**: `GatewayPorts yes` 和 `AllowTcpForwarding yes`
-6. **验证**: 运行 `python ./scripts/validate_config.py`
+4. **服务器配置**: `GatewayPorts yes` 和 `AllowTcpForwarding yes`
+5. **验证**: 运行 `python ./scripts/validate_config.py`
