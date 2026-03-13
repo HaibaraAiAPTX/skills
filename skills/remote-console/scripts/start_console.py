@@ -10,12 +10,18 @@ Usage:
 """
 
 import argparse
+import io
 import platform
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Optional
+
+# Fix Windows console encoding for emoji/unicode
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
 
 # Add scripts dir to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
